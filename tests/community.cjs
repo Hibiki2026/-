@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const legacyScript=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const community=fs.readFileSync(path.join(__dirname,'../community.js'),'utf8').replace('const COMMUNITY_GAS_URL = ""','const COMMUNITY_GAS_URL = "https://script.google.com/macros/s/test/exec"');
+const community=fs.readFileSync(path.join(__dirname,'../community.js'),'utf8');
 const sample={type:'QRM3',sets:[{name:'元の名前',questions:[{q:'海の色',a:'青'}],mustQuestions:[{q:'海の色',a:'青'}],checkedQuestions:[{q:'海の色',a:'青'}]},{name:'第二',questions:[{q:'A',a:'B'}]}]};
 const encoded='QRM3-'+Buffer.from(JSON.stringify(sample)).toString('base64');
 const initial={sets:[{id:'my',name:'既存',questionIds:['q'],checkedIds:['q'],mustIds:[]}],questions:[{id:'q',q:'問題',a:'答え'}],activeSetId:'my',bag:[],rounds:0};

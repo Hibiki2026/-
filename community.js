@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const COMMUNITY_GAS_URL = ""; // Paste the published /exec URL here before deploying.
+  const COMMUNITY_GAS_URL = "https://script.google.com/macros/s/AKfycbxYfSxu5e89AkAEWYy0GMSrRxkk8Wk0g-qNEH5yJ9OaHhUvT8Jj95lBM7GVGHXzdDC2Jg/exec";
   const MAX_CODE = 2000000;
   const $ = id => document.getElementById(id);
   const limits = {title:80, nickname:32, questions:200, field:2000, bytes:131072};
