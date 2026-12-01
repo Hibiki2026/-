@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const legacyScript=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const community=fs.readFileSync(path.join(__dirname,'../community.js'),'utf8');
+const community=fs.readFileSync(path.join(__dirname,'../community.js'),'utf8').replace('const COMMUNITY_GAS_URL = ""','const COMMUNITY_GAS_URL = "https://script.google.com/macros/s/test/exec"');
 const sample={type:'QRM3',sets:[{name:'元の名前',questions:[{q:'海の色',a:'青'}],mustQuestions:[{q:'海の色',a:'青'}],checkedQuestions:[{q:'海の色',a:'青'}]},{name:'第二',questions:[{q:'A',a:'B'}]}]};
 const encoded='QRM3-'+Buffer.from(JSON.stringify(sample)).toString('base64');
 const initial={sets:[{id:'my',name:'既存',questionIds:['q'],checkedIds:['q'],mustIds:[]}],questions:[{id:'q',q:'問題',a:'答え'}],activeSetId:'my',bag:[],rounds:0};
@@ -15,6 +15,7 @@ function setup({hash='',unavailable=false}={}){
   appendChild(child){this.append(child);return child}
   replaceChildren(...children){this._text='';this.children=children;}
   querySelectorAll(){return []}
+  remove(){}
   focus(){}
   scrollIntoView(){}
   addEventListener(type,handler){this.listeners[type]=handler;}
@@ -30,18 +31,34 @@ function setup({hash='',unavailable=false}={}){
  }
  const $=document.getElementById,storage=new Map([['question_random_mechanism_v3',JSON.stringify(initial)]]);
  let entry=null,denyWrite=false,hashCleared=false;
- const network=async (_,options)=>{
+ const receipts=new Map(), itemId='1'.repeat(32);
+ const crypto=require('node:crypto').webcrypto;
+ const mockWindow={};
+ const network=async (url,options)=>{
   const p=JSON.parse(options.body);invocations.push(p);
-  let data,status=200;
-  if(unavailable){status=404;data={code:'PGRST202'};}
-  else if(p.operation==='list')data={ok:true,entries:entry?[{id:entry.id,title:entry.title,nickname:entry.nickname,count:entry.count}]:[]};
-  else if(p.operation==='publish'){entry={id:'1',title:p.title,nickname:p.nickname,count:p.payload.sets[0].questions.length,payload:p.payload};data={ok:true,entry};}
-  else if(p.operation==='get'&&p.entry_id===entry?.id)data={ok:true,entry};
+  assert.equal(options.mode,'no-cors');
+  assert.doesNotMatch(url,/password|receipt/);
+  let data;
+  if(p.operation==='publish'){entry={id:itemId,title:p.title,nickname:p.nickname,count:p.payload.sets[0].questions.length,payload:p.payload};data={ok:true,entry};}
   else if(p.operation==='delete'&&p.admin_password==='admin-test'){entry=null;data={ok:true};}
   else data={ok:false,message:'パスワードが違います。'};
-  return {ok:status===200,status,json:async()=>data};
+  receipts.set(p.receipt,data);
+  return {type:'opaque'};
  };
- const c=vm.createContext({document,window:{},localStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){if(denyWrite)throw Error('full');storage.set(k,v);}},location:{hash,pathname:'/',search:''},history:{replaceState(){hashCleared=true;}},TextDecoder,TextEncoder,URL,atob,btoa,AbortController,setTimeout,clearTimeout,fetch:network,alert:x=>alerts.push(x)});
+ document.head={appendChild(script){
+  const params=new URL(script.src).searchParams;
+  const action=params.get('action'), cb=params.get('callback');
+  queueMicrotask(()=>{
+   if(unavailable){script.onerror();return;}
+   let data;
+   if(action==='list')data={ok:true,entries:entry?[{id:entry.id,title:entry.title,nickname:entry.nickname,count:entry.count}]:[]};
+   else if(action==='get'&&params.get('entry_id')===entry?.id)data={ok:true,entry};
+   else if(action==='receipt')data=receipts.get(params.get('receipt'))||{ok:true,pending:true};
+   else data={ok:false,message:'セットが見つかりません。'};
+   mockWindow[cb]?.(data);
+  });
+ }};
+ const c=vm.createContext({document,window:mockWindow,localStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){if(denyWrite)throw Error('full');storage.set(k,v);}},location:{hash,pathname:'/',search:''},history:{replaceState(){hashCleared=true;}},TextDecoder,TextEncoder,URL,URLSearchParams,atob,btoa,AbortController,crypto,performance,setTimeout,clearTimeout,fetch:network,alert:x=>alerts.push(x)});
  vm.runInContext(legacyScript,c);vm.runInContext(community,c);
  return {$,c,storage,alerts,invocations,setDeny:v=>denyWrite=v,cleared:()=>hashCleared,run:s=>vm.runInContext(s,c)};
 }
@@ -92,7 +109,7 @@ const tick=()=>new Promise(setImmediate);
  assert.equal(a.run('data.sets.length'),2);
  assert.ok(!Array.from(a.storage.values()).some(s=>s.includes('admin-test')));
  const offline=setup({unavailable:true});offline.$('entryCommunity').fire('click');await tick();
- assert.match(offline.$('publicStatus').textContent,/まだ設定/);
+ assert.match(offline.$('publicStatus').textContent,/接続できません/);
  offline.$('entryBack').fire('click');offline.$('entryQuiz').fire('click');
  assert.equal(offline.$('quizWorkspace').hidden,false);
  const legacy=setup({hash:'#QRM3SHARE='+encoded.slice(5)});

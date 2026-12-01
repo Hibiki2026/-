@@ -1,12 +1,11 @@
 (() => {
   "use strict";
-  const API = "https://bskmgytpfhmjhrclcohf.supabase.co/rest/v1/rpc/qrm_community";
-  // Existing project publishable key. This is not an admin credential.
-  const KEY = "sb_publishable_uSQ9b6y_QL9GQ9gCa8CTMQ_AGs4jRG8";
+  const COMMUNITY_GAS_URL = ""; // Paste the published /exec URL here before deploying.
   const MAX_CODE = 2000000;
   const $ = id => document.getElementById(id);
   const limits = {title:80, nickname:32, questions:200, field:2000, bytes:131072};
-  const idOkay = id => typeof id === "string" && /^[1-9][0-9]{0,18}$/.test(id);
+  const idOkay = id => typeof id === "string" && /^[0-9a-f]{32}$/.test(id);
+  const cursorOkay = cursor => typeof cursor === "string" && /^\d{10,16}\.[0-9a-f]{32}$/.test(cursor);
   function status(id, text, error = false) {
     $(id).textContent = text;
     $(id).classList.toggle("community-error", error);
@@ -59,23 +58,56 @@
     if (new TextEncoder().encode(JSON.stringify(payload)).length > limits.bytes) throw Error("セットのデータが大きすぎます。問題を分けて公開してください。");
     return payload;
   }
+  function randomId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,"0")).join("");
+  }
+  function getJSONP(action, args = {}, timeoutMs = 12000) {
+    return new Promise((resolve,reject)=>{
+      const callback="qrmcb_"+randomId(), script=document.createElement("script");
+      const query=new URLSearchParams({action,callback,...args});
+      let finished=false;
+      const finish=(error, data)=>{
+        if(finished)return; finished=true;clearTimeout(timer);delete window[callback];script.remove();
+        if(error) reject(error); else resolve(data);
+      };
+      const timer=setTimeout(()=>finish(Error("共有一覧から応答がありません。接続を確認して再試行してください。")),timeoutMs);
+      window[callback]=data=>finish(null,data);
+      script.onerror=()=>finish(Error("共有一覧に接続できません。時間をおいて再試行してください。"));
+      script.src=COMMUNITY_GAS_URL+"?"+query;
+      document.head.appendChild(script);
+    });
+  }
   async function api(operation, args = {}) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    try {
-      const res = await fetch(API, {
-        method:"POST", headers:{apikey:KEY,"Content-Type":"application/json"},
-        body:JSON.stringify({operation,...args}),cache:"no-store",signal:controller.signal
-      });
-      const data = await res.json().catch(()=>null);
-      if (res.status === 404 || data?.code === "PGRST202") throw Error("共有一覧はまだ設定されていません。ランダム機はメニューから使えます。");
-      if (!res.ok || !data) throw Error("共有一覧に接続できません。時間をおいてもう一度お試しください。");
-      if (data.ok !== true) throw Error(typeof data.message === "string" ? data.message : "操作できませんでした。");
-      return data;
-    } catch (e) {
-      if (e.name === "AbortError" || e instanceof TypeError) throw Error("通信が終わりませんでした。接続を確認して再試行してください。");
-      throw e;
-    } finally {clearTimeout(timer);}
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(COMMUNITY_GAS_URL)) {
+      throw Error("共有一覧は初期設定待ちです。ランダム機はメニューから使えます。");
+    }
+    let result;
+    if (operation==="list"||operation==="get") result=await getJSONP(operation,args);
+    else {
+      const receipt=randomId(), controller=new AbortController();
+      const abortTimer=setTimeout(()=>controller.abort(),24000);
+      // Browser POST contains the long code or password; only a random receipt appears in subsequent URLs.
+      fetch(COMMUNITY_GAS_URL,{method:"POST",mode:"no-cors",credentials:"omit",
+        headers:{"Content-Type":"text/plain;charset=UTF-8"},
+        body:JSON.stringify({operation,receipt,...args}),signal:controller.signal}).catch(()=>{});
+      try {
+        const deadline=performance.now()+23000;
+        let delay=550;
+        while(performance.now()<deadline){
+          await new Promise(resolve=>setTimeout(resolve,delay));
+          const remaining=deadline-performance.now();
+          if(remaining<=0)break;
+          try {
+            const response=await getJSONP("receipt",{receipt},Math.min(4000,remaining));
+            if(response&&!response.pending){result=response;break;}
+          } catch (_) { /* A slow response does not prove the write failed. */ }
+          delay=Math.min(delay*1.45,2400);
+        }
+      } finally {clearTimeout(abortTimer);}
+      if(!result)throw Error("処理結果を確認できませんでした。もう一度送る前に一覧を更新してください。");
+    }
+    if(result?.ok!==true)throw Error(typeof result?.message==="string"?result.message:"操作できませんでした。");
+    return result;
   }
 
   let page = $("quizWorkspace").hidden ? "menu" : "quiz";
@@ -131,7 +163,7 @@
       if (rev !== listRev) return;
       const fresh = Array.isArray(r.entries) ? r.entries : [];
       entries = [...new Map((more?entries.concat(fresh):fresh).map(e=>[e.id,e])).values()];
-      cursor = idOkay(r.nextCursor) ? r.nextCursor : null;
+      cursor = cursorOkay(r.nextCursor) ? r.nextCursor : null;
       loaded = true;
       draw();
       status("publicStatus",entries.length ? entries.length+"件表示中" : "まだ公開されたセットはありません。");
