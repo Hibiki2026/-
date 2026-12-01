@@ -49,16 +49,100 @@ hr{border:0;border-top:1px solid #e5e8f5;margin:18px 0}
  .main{padding:12px}
  header h1{font-size:18px}
 }
+
+[hidden]{display:none!important}
+.site-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.site-tools button{min-height:44px}
+.community-shell{max-width:960px;margin:auto;padding:24px clamp(12px,4vw,28px)}
+.entry-kicker{color:#5548ba;font-size:.85rem;font-weight:800;letter-spacing:.12em}
+.entry-title{margin:.25em 0;font-size:clamp(1.65rem,4vw,2.5rem)}
+.entry-grid,.community-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr));gap:14px}
+.entry-tile{text-align:left;min-height:114px;padding:18px;background:#4654cd;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.entry-tile.secondary{background:#eeeafe;color:#433095}
+.entry-tile strong{font-size:1.16rem}
+.entry-tile span{font-weight:500;font-size:.88rem}
+.community-heading{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.community-heading h2{margin:0}
+.community-item{display:flex;flex-direction:column;background:#f5f5ff;border:1px solid #dce1fa;padding:12px;border-radius:14px;min-width:0}
+.community-item button{min-height:44px}
+.community-open{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;text-align:left;color:#2d3e9f;background:#e7ebff;overflow-wrap:anywhere}
+.community-open span{font-weight:500;font-size:.85rem}
+.community-item .danger{background:#a93150;margin-top:8px}
+.community-label{display:block;margin:12px 0 5px;font-weight:700}
+.community-shell select,.community-password{width:100%;background:#fff;color:#20243a;border:2px solid #dce1ff;padding:11px;border-radius:10px;font:inherit}
+.community-shell button:disabled{cursor:wait;opacity:.65}
+.community-choice{display:flex;gap:9px;align-items:center;margin:7px 0;font-size:.94rem}
+.community-choice input{width:auto}
+.community-error{color:#9a2044;font-weight:700}
+#publicStatus,#publishStatus,#deleteStatus{overflow-wrap:anywhere}
+#communityDelete{width:min(94%,460px);border:0;border-radius:16px;padding:22px}
+#communityDelete::backdrop{background:#191b41a0}
 </style>
 </head>
 <body>
 
 <header>
 <h1>🎲 問題ランダム機構</h1>
-<button id="mobileMenu" class="secondary" onclick="toggleSidebar()">セット一覧</button>
+<div class="site-tools">
+ <button id="entryBack" type="button" class="secondary" hidden>メニュー</button>
+ <button id="mobileMenu" class="secondary" onclick="toggleSidebar()" hidden>セット一覧</button>
+</div>
 </header>
+<nav id="entryMenu" class="community-shell" aria-label="メインメニュー">
+ <div class="panel">
+  <div class="entry-kicker">STUDY MENU</div>
+  <h2 class="entry-title">どちらを開く？</h2>
+  <p class="muted">自分のセットで勉強するか、みんなの共有セットを探せます。</p>
+  <div class="entry-grid">
+   <button id="entryQuiz" type="button" class="entry-tile"><strong>🎲 ランダム機を開く</strong><span>保存済みのセットで勉強する</span></button>
+   <button id="entryCommunity" type="button" class="entry-tile secondary"><strong>📚 みんなの共有セット</strong><span>セットを追加・公開する</span></button>
+  </div>
+ </div>
+</nav>
+<section id="communityPage" class="community-shell" hidden aria-labelledby="communityHeading">
+ <div class="panel">
+  <div class="community-heading"><h2 id="communityHeading" tabindex="-1">みんなの共有セット</h2><div class="itembuttons"><button id="communityRefresh" type="button" class="secondary">更新</button><button id="communityManage" type="button" class="secondary" aria-pressed="false">管理者</button></div></div>
+  <p class="muted">カードを押すと、このブラウザにセットが追加されます。既存のセットは消えません。</p>
+  <p id="publicStatus" role="status"></p>
+  <div id="communityList" class="community-list"></div>
+  <button id="communityMore" type="button" class="secondary" hidden>もっと見る</button>
+ </div>
+ <section class="panel" aria-labelledby="publishHeading">
+  <h3 id="publishHeading">共有コードからセットを公開</h3>
+  <p class="muted">引き継ぎ用の長いコード（QRM3）またはセットの共有リンクを貼ってください。コードそのものは一覧に表示されません。</p>
+  <label class="community-label" for="communityCode">共有コード・共有リンク</label>
+  <textarea id="communityCode" rows="3" placeholder="QRM3-… または共有リンク"></textarea>
+  <button id="communityPreview" type="button" class="secondary">セットを確認</button>
+  <form id="communityPublish" hidden>
+   <label class="community-label" for="communitySetChoice">公開するセット</label>
+   <select id="communitySetChoice" required></select>
+   <p id="communityQuestionCount" class="muted"></p>
+   <fieldset>
+    <legend>作ったときの名前のままでいいですか？</legend>
+    <label class="community-choice"><input type="radio" id="communityKeepTitle" name="titleMode" value="keep" checked> 元の名前を使う</label>
+    <label class="community-choice"><input type="radio" id="communityRename" name="titleMode" value="change"> 公開する名前を変える</label>
+    <div id="communityTitleBox" hidden><label class="community-label" for="communityTitle">公開する名前</label><input id="communityTitle" maxlength="80" disabled></div>
+   </fieldset>
+   <label class="community-label" for="communityNickname">ニックネーム（公開されます）</label>
+   <input id="communityNickname" required maxlength="32" placeholder="例：ひびき" autocomplete="off">
+   <p class="muted">問題と答えがみんなに公開されます。個人情報は入れないでください。自分のチェック状況は公開しません。</p>
+   <button id="communitySend" type="submit">共有一覧に公開</button>
+  </form>
+  <p id="publishStatus" role="status"></p>
+ </section>
+</section>
+<dialog id="communityDelete" aria-labelledby="deleteHeading">
+ <form id="communityDeleteForm">
+  <h2 id="deleteHeading">共有セットを削除</h2>
+  <p id="communityDeleteSummary"></p>
+  <label class="community-label" for="deletePassword">管理者パスワード</label>
+  <input id="deletePassword" type="password" maxlength="128" required autocomplete="off">
+  <p id="deleteStatus" role="status"></p>
+  <div class="itembuttons"><button id="deleteCancel" type="button" class="secondary">キャンセル</button><button id="deleteConfirm" type="submit" class="danger">共有一覧から削除</button></div>
+ </form>
+</dialog>
 
-<div class="layout">
+<div class="layout" id="quizWorkspace" hidden>
 <aside class="sidebar" id="sidebar">
 <h3>📚 保存済みセット</h3>
 <div id="setlist"></div>
@@ -301,7 +385,7 @@ function renderSets(){
  if(!data.sets.length)list.innerHTML="<p class='muted'>まだセットがありません</p>";
 }
 
-function selectSet(id){
+function selectSet(id,persist=true){
  currentSetId=id;
  data.activeSetId=id;
  currentQuestion=null;
@@ -314,7 +398,7 @@ function selectSet(id){
  activeRange=null;
  reviewMode=false;
  lastComment="";
- saveData();
+ if(persist)saveData();
  render();
  hideManage();
  hideChecked();
@@ -1071,7 +1155,7 @@ document.getElementById("answerInput").addEventListener("keydown",e=>{
 });
 
 document.addEventListener("keydown",e=>{
- if(e.target.matches("input,textarea"))return;
+ if(document.getElementById("quizWorkspace").hidden||e.target.matches("input,textarea,select,button,a,[contenteditable]"))return;
 
  if(e.key==="ArrowRight"){
   e.preventDefault();
@@ -1094,7 +1178,34 @@ document.addEventListener("keydown",e=>{
 loadData();
 if(data.activeSetId&&getSet(data.activeSetId))currentSetId=data.activeSetId;
 render();
+const legacyShare = location.hash.startsWith("#QRM3SHARE=");
 importShareFromUrl();
+if(legacyShare){
+ document.getElementById("entryMenu").hidden=true;
+ document.getElementById("quizWorkspace").hidden=false;
+ document.getElementById("mobileMenu").hidden=false;
+ document.getElementById("entryBack").hidden=false;
+}
+// Community imports append a copy only; write before updating live study state.
+window.importCommunitySet=function(entryId,set){
+ if(isEditing)throw Error("編集中のセットを保存してから追加してください。");
+ const existing=data.sets.find(s=>String(s.communityEntryId||"")===entryId);
+ if(existing){selectSet(existing.id);return false;}
+ const id=uid(),questions=set.questions.map(q=>({id:uid(),q:q.q,a:q.a}));
+ const must=new Set(set.mustQuestions.map(q=>JSON.stringify([q.q,q.a])));
+ const newSet={id,name:set.name,communityEntryId:entryId,questionIds:questions.map(q=>q.id),
+  questions,checkedIds:[],mustIds:questions.filter(q=>must.has(JSON.stringify([q.q,q.a]))).map(q=>q.id)};
+ const next={...data,questions:[...data.questions,...questions],sets:[...data.sets,newSet],activeSetId:id};
+ try{
+  const previous=localStorage.getItem(STORAGE_KEY);
+  if(previous&&!localStorage.getItem(BACKUP_KEY))localStorage.setItem(BACKUP_KEY,previous);
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
+ }catch(_){throw Error("ブラウザの保存容量を確認してください。セットは追加されませんでした。");}
+ data=next;
+ selectSet(id,false);
+ return true;
+};
 </script>
+<script src="community.js" defer></script>
 </body>
 </html>
